@@ -233,6 +233,11 @@ public final class HostSession {
                                    // The display may have gone away (lid closed): try another before failing.
                                    DispatchQueue.main.async { self?.captureLost(e) }
                                })
+        // macOS's own Stop Sharing (menu bar / Control Center) ends the session; it used to be taken
+        // for a lost display and capture restarted, so sharing never stopped.
+        c.onUserStopped = { [weak self] in
+            DispatchQueue.main.async { self?.stop(reason: "Stop Sharing in the macOS menu bar") }
+        }
         currentFps = config.fps ?? display.map { d -> Int32 in
             var w = nativePixels ? d.pixelWidth : d.width, h = nativePixels ? d.pixelHeight : d.height
             if let m = config.maxCaptureWidth, w > m { h = h * m / w; w = m }

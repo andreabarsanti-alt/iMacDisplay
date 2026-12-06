@@ -90,6 +90,7 @@ struct MenuContent: View {
         if !model.linkLine.isEmpty { Text(model.linkLine) }
         Divider()
         Text("Stop anytime: Ctrl-Option-Cmd-S")
+        Text("RemoteMirror \(UpdateCheck.currentVersion)")
         Button("Quit RemoteMirror") { NSApp.terminate(nil) }
             .keyboardShortcut("q")
     }

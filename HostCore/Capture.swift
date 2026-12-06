@@ -10,6 +10,9 @@ public final class ScreenCapturer: NSObject, SCStreamOutput, SCStreamDelegate {
     private let onError: (String) -> Void
     public private(set) var width = 0, height = 0
     public private(set) var displayID: CGDirectDisplayID = 0
+    /// Called instead of `onError` when the user ends the capture from macOS itself (the screen-sharing
+    /// indicator's Stop Sharing in the menu bar or Control Center).
+    public var onUserStopped: (() -> Void)?
 
     public init(onFrame: @escaping (CVPixelBuffer, CMTime) -> Void, onError: @escaping (String) -> Void) {
         self.onFrame = onFrame; self.onError = onError
@@ -67,6 +70,10 @@ public final class ScreenCapturer: NSObject, SCStreamOutput, SCStreamDelegate {
     }
 
     public func stream(_ stream: SCStream, didStopWithError error: Error) {
+        let e = error as NSError
+        if e.domain == SCStreamErrorDomain, e.code == SCStreamError.Code.userStopped.rawValue, let stopped = onUserStopped {
+            stopped(); return
+        }
         onError("capture stopped: \(error.localizedDescription)")
     }
 }
