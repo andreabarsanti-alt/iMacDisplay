@@ -13,7 +13,7 @@ macOS permissions you grant survive updates.
 
 ## Getting the packages
 
-From the GitHub release page (public, no login needed):
+From the GitHub release page (the repository is private: signed in to GitHub in the browser):
 `https://github.com/andreabarsanti-alt/iMacDisplay/releases` -> download
 `RemoteMirror-MacBook.zip` or `RemoteMirror-iMac.zip`, double-click to unzip, then
 in Terminal: `cd ~/Downloads/RemoteMirror-MacBook && ./install.sh` (or `RemoteMirror-iMac`).
@@ -21,7 +21,9 @@ The installer removes the download quarantine flag from the app it installs.
 
 ## Updates
 
-Both apps check GitHub for a newer release when they start. If there is one, the
+Both apps check GitHub for a newer release when they start, signed in with the Mac's GitHub account
+(the keychain entry git uses; only where the developer tools are installed, so usually not on the iMac).
+On a Mac without it, use **Releases on GitHub…** in the menu. If there is one, the
 MacBook menu and the iMac's waiting window / menu show "Update available: vX —
 Download…". Nothing is installed automatically: download both zips and run
 `./install.sh --skip-network` on each Mac (keeps network, key and permissions).

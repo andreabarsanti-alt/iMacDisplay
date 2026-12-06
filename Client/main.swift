@@ -261,6 +261,7 @@ if waitingMode {
         status.addAction("Update available: \(u.version) — Download…") { NSWorkspace.shared.open(u.page) }
     }
 }
+status.addAction("Releases on GitHub…") { NSWorkspace.shared.open(UpdateCheck.releasesPage) }
 status.addToggle("Swipe = Back/Forward shortcut (fallback)", isOn: InputView.pageSwipes) { on in
     InputView.pageSwipes = on
     UserDefaults.standard.set(on, forKey: "pageSwipes")

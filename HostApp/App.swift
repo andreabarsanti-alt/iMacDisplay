@@ -86,6 +86,7 @@ struct MenuContent: View {
         }
         Button("Check link") { model.checkLink() }
         Button("Open log") { model.openLog() }
+        Button("Releases on GitHub…") { NSWorkspace.shared.open(UpdateCheck.releasesPage) }
         if !model.linkLine.isEmpty { Text(model.linkLine) }
         Divider()
         Text("Stop anytime: Ctrl-Option-Cmd-S")

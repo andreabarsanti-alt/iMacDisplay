@@ -1,7 +1,9 @@
 import Foundation
 
-/// Checks GitHub (public repo) for a newer RemoteMirror release. Nothing is downloaded or
-/// installed: the apps only tell the user and link to the release page.
+/// Checks GitHub for a newer RemoteMirror release. The repository is private: the check signs in with the
+/// Mac's GitHub credentials (the keychain entry git uses), and only when the developer tools' git is
+/// installed (the /usr/bin/git stub would otherwise ask to install them). Without it there is no automatic
+/// check: "Releases on GitHub…" opens the page in the browser. Nothing is downloaded or installed.
 public enum UpdateCheck {
     public static let latestURL = URL(string: "https://api.github.com/repos/andreabarsanti-alt/iMacDisplay/releases/latest")!
     public static let releasesPage = URL(string: "https://github.com/andreabarsanti-alt/iMacDisplay/releases/latest")!
@@ -31,13 +33,48 @@ public enum UpdateCheck {
         return false
     }
 
+    /// The GitHub token from `git credential fill`, or nil (no developer tools, or not signed in).
+    static func githubToken() -> String? {
+        let fm = FileManager.default
+        guard fm.fileExists(atPath: "/Library/Developer/CommandLineTools/usr/bin/git")
+                || fm.fileExists(atPath: "/Applications/Xcode.app/Contents/Developer/usr/bin/git") else { return nil }
+        let p = Process(), inPipe = Pipe(), outPipe = Pipe()
+        p.executableURL = URL(fileURLWithPath: "/usr/bin/git")
+        p.arguments = ["credential", "fill"]
+        var env = ProcessInfo.processInfo.environment
+        env["GIT_TERMINAL_PROMPT"] = "0"; env["GIT_ASKPASS"] = "/usr/bin/false"; env["SSH_ASKPASS"] = "/usr/bin/false"
+        p.environment = env
+        p.standardInput = inPipe; p.standardOutput = outPipe; p.standardError = FileHandle.nullDevice
+        guard (try? p.run()) != nil else { return nil }
+        inPipe.fileHandleForWriting.write("protocol=https\nhost=github.com\n\n".data(using: .utf8)!)
+        try? inPipe.fileHandleForWriting.close()
+        let out = String(decoding: outPipe.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+        p.waitUntilExit()
+        guard p.terminationStatus == 0 else { return nil }
+        return out.split(separator: "\n").first { $0.hasPrefix("password=") }.map { String($0.dropFirst(9)) }.flatMap { $0.isEmpty ? nil : $0 }
+    }
+
     public static var currentVersion: String {
         Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "dev"
     }
 
     /// Calls back on the main thread with an update, or nil (none, offline, or a dev build).
     public static func check(current: String = currentVersion, completion: @escaping (Update?) -> Void) {
+        DispatchQueue.global(qos: .utility).async {
+            guard let token = githubToken() else {
+                DispatchQueue.main.async {
+                    print("{\"event\":\"update_check\",\"current\":\"\(current)\",\"update\":\"not signed in\"}")
+                    completion(nil)
+                }
+                return
+            }
+            request(current: current, token: token, completion: completion)
+        }
+    }
+
+    static func request(current: String, token: String, completion: @escaping (Update?) -> Void) {
         var req = URLRequest(url: latestURL, timeoutInterval: 10)
+        req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         req.setValue("RemoteMirror-update-check", forHTTPHeaderField: "User-Agent")
         req.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
         URLSession.shared.dataTask(with: req) { data, _, _ in
