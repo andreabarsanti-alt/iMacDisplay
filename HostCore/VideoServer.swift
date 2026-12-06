@@ -21,6 +21,7 @@ public final class VideoServer {
     private let queue: DispatchQueue
     private var listener: NWListener?
     private var client: FramedConnection?
+    private var clientVersion: UInt16 = 0
     private var streaming = false
 
     public var log: (String) -> Void = { print($0) }
@@ -116,6 +117,13 @@ public final class VideoServer {
 
     public var isStreaming: Bool { queue.sync { streaming } }
 
+    /// Tells the iMac about a newer release (only an iMac that knows the message, protocol 3+).
+    public func sendUpdateNotice(version: String, page: String) {
+        guard let c = queue.sync(execute: { streaming && clientVersion >= 3 ? client : nil }) else { return }
+        c.send(.updateNotice(version: version, page: page))
+        log("{\"event\":\"update_notice_sent\",\"version\":\"\(version)\"}")
+    }
+
     /// Sends a small control message (cursor etc.) if a client is streaming.
     public func sendControl(_ m: Message) {
         guard let c = queue.sync(execute: { streaming ? client : nil }) else { return }
@@ -151,14 +159,16 @@ public final class VideoServer {
                 guard case let .hello(role, version, nonce) = m, role == .client else {
                     c.close("expected hello"); return
                 }
-                let ok = version == WireProtocol.version
-                c.send(.helloAck(version: WireProtocol.version, nonce: nonce, accepted: ok))
+                // an older iMac is served at its own version (it requires an exact match)
+                let ok = version >= WireProtocol.oldestClient && version <= WireProtocol.version
+                c.send(.helloAck(version: ok ? version : WireProtocol.version, nonce: nonce, accepted: ok))
                 guard ok else {
                     self.log("{\"event\":\"version_mismatch\",\"imac_protocol\":\(version),\"macbook_protocol\":\(WireProtocol.version)}")
                     self.onVersionMismatch?(version)
                     c.sayGoodbye(.protocolError); return
                 }
                 handshakeDone = true
+                self.clientVersion = version
                 c.startHeartbeat()
                 self.streaming = true
                 self.log("{\"event\":\"client_ready\",\"peer\":\"\(peer)\",\"port\":\(self.config.port)}")

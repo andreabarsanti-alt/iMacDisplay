@@ -234,6 +234,10 @@ func startSession() {
         showNote("0version", "The MacBook runs a different RemoteMirror version (protocol \(v), here \(WireProtocol.version)): update both Macs.")
     } }
     client.onCursor = { x, y, v in DispatchQueue.main.async { display.hostCursor(x, y, visible: v) } }
+    client.onUpdateNotice = { v, page in DispatchQueue.main.async {
+        print("{\"event\":\"update_notice_received\",\"version\":\"\(v)\"}")
+        announceUpdate(v, URL(string: page) ?? UpdateCheck.releasesPage)
+    } }
     client.onCursorShape = { c in DispatchQueue.main.async { display.setCursorShape(c) } }
     inputClient?.onReady = { runTestScripts() }
     let failCode: Int32 = num("--duration") == nil ? 0 : 1
@@ -254,11 +258,25 @@ func showNote(_ key: String, _ text: String?) {
     idleNotes[key] = text
     idle.setNotes(idleNotes.keys.sorted().compactMap { idleNotes[$0] })
 }
+// Update notices: the iMac's own check (only works with developer tools and a GitHub login), or the
+// MacBook passing on what its check found when they connect. Shown once per version.
+var announcedUpdate: String?
+func announceUpdate(_ version: String, _ page: URL) {
+    guard waitingMode, announcedUpdate != version, UpdateCheck.isNewer(version, than: UpdateCheck.currentVersion) else { return }
+    announcedUpdate = version
+    print("{\"event\":\"update_available\",\"version\":\"\(version)\"}")
+    showNote("1update", "Update available: RemoteMirror \(version) (menu bar > Update available…)")
+    status.addAction("Update available: \(version) — Download & Install") {
+        showNote("1update", "Downloading RemoteMirror \(version)…")
+        UpdateCheck.downloadAndInstall(UpdateCheck.Update(version: version, page: page), asset: "RemoteMirror-iMac.zip") { err in
+            showNote("1update", err.map { "Update failed: \($0) (menu bar > Releases on GitHub…)" } ?? "Installing in Terminal (RemoteMirror will restart)")
+        }
+    }
+}
 if waitingMode {
     UpdateCheck.check { u in
         guard let u else { return }
-        showNote("1update", "Update available: RemoteMirror \(u.version) (menu bar > Update available…)")
-        status.addAction("Update available: \(u.version) — Download…") { NSWorkspace.shared.open(u.page) }
+        announceUpdate(u.version, u.page)
     }
 }
 status.addAction("Releases on GitHub…") { NSWorkspace.shared.open(UpdateCheck.releasesPage) }

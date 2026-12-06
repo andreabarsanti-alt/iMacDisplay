@@ -21,6 +21,7 @@ final class VideoClient {
     /// The MacBook speaks another protocol version (update needed).
     var onVersionMismatch: ((UInt16) -> Void)?
     var onCursor: ((Float32, Float32, Bool) -> Void)?
+    var onUpdateNotice: ((String, String) -> Void)?
     var onCursorShape: ((CursorShape) -> Void)?
 
     init(key: Data, host: String = WireProtocol.hostAddress, port: UInt16 = WireProtocol.videoPort) {
@@ -86,6 +87,7 @@ final class VideoClient {
             switch m {
             case let .videoFrame(f): self.onFrame?(f)
             case let .cursor(x, y, visible): self.onCursor?(x, y, visible)
+            case let .updateNotice(v, page): self.onUpdateNotice?(v, page)
             case let .cursorShape(c): self.onCursorShape?(c)
             case let .bye(r): self.onBye?(r); c.close("host said bye: \(r)")
             default: break

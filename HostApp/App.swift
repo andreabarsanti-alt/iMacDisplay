@@ -47,7 +47,8 @@ struct MenuContent: View {
 
     var body: some View {
         if let u = model.update {
-            Button("Update available: \(u.version) — Download…") { model.openUpdate() }
+            Button("Update available: \(u.version) — Download & Install") { model.installUpdate() }
+            if !model.updateLine.isEmpty && !model.updateLine.hasPrefix("Update available") { Text(model.updateLine) }
             Divider()
         }
         Button(model.state.isActive ? "Stop Sharing" : "Start Sharing") { model.toggle() }
@@ -91,6 +92,8 @@ struct MenuContent: View {
         Divider()
         Text("Stop anytime: Ctrl-Option-Cmd-S")
         Text("RemoteMirror \(UpdateCheck.currentVersion)")
+        if !model.updateLine.isEmpty && model.update == nil { Text(model.updateLine) }
+        Button("Check for Updates") { model.checkForUpdates() }
         Button("Quit RemoteMirror") { NSApp.terminate(nil) }
             .keyboardShortcut("q")
     }

@@ -26,9 +26,24 @@ enum SelfTest {
         }
         if let n = value("--self-test-cycles").flatMap(Int.init) {
             Task { await cycles(m, n: n, withClient: args.contains("--with-client")) }
+        } else if args.contains("--self-test-update-notice") {
+            Task { await updateNotice(m) }
         } else if let kind = value("--self-test-error") {
             Task { await errorPath(m, kind: kind) }
         }
+    }
+
+    /// Loopback test of the update notice: synthetic frames on 127.0.0.1, a pretend update; a client run
+    /// with --host 127.0.0.1 should log update_notice_received (protocol 3) or connect without it (2).
+    static func updateNotice(_ m: HostAppModel) async {
+        m.bindHost = "127.0.0.1"; m.linkCheckAddress = "127.0.0.1"; m.synthetic = true
+        m.pretendUpdate(UpdateCheck.Update(version: "v99.0", page: UpdateCheck.releasesPage))
+        m.start()
+        let ok = await waitFor(m, timeout: 30, { $0 == .sharing })
+        print("{\"event\":\"self_test_update_notice\",\"sharing\":\(ok)}")
+        try? await Task.sleep(nanoseconds: 3_000_000_000)
+        _ = await stop(m)
+        exit(ok ? 0 : 1)
     }
 
     static func waitFor(_ m: HostAppModel, timeout: Double, _ cond: @escaping (HostState) -> Bool) async -> Bool {

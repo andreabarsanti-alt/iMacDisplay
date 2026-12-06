@@ -3,8 +3,11 @@ import Foundation
 /// Wire protocol shared by Host (MacBook, arm64) and Client (iMac, x86_64).
 /// All integers are little-endian; floats are IEEE-754 Float32 bit patterns.
 public enum WireProtocol {
-    /// 2: gesture companions, actions and scroll phases (v1.2). Peers must match.
-    public static let version: UInt16 = 2
+    /// 2: gesture companions, actions and scroll phases (v1.2).
+    /// 3: update notice from the MacBook (v1.4). A v3 MacBook still serves a v2 iMac (it answers with the
+    ///    iMac's version and sends it nothing new); a v3 iMac needs a v3 MacBook.
+    public static let version: UInt16 = 3
+    public static let oldestClient: UInt16 = 2
     public static let magic: UInt32 = 0x5044_4D49   // "IMDP" in little-endian byte order
     public static let nonceLength = 16
 
@@ -32,6 +35,7 @@ public enum MessageType: UInt8, CaseIterable {
     case cursorShape = 23
     case gesture = 24
     case latencyEcho = 40
+    case updateNotice = 50
 }
 
 public enum PeerRole: UInt8 {
@@ -183,6 +187,8 @@ public enum Message: Equatable {
     case gesture(GestureEvent)
     /// Client -> host: marker value read from a decoded frame (M4 latency harness).
     case latencyEcho(marker: UInt32)
+    /// Host -> client (v3): a newer release exists; the iMac usually can't check GitHub itself.
+    case updateNotice(version: String, page: String)
 
     public var type: MessageType {
         switch self {
@@ -198,6 +204,7 @@ public enum Message: Equatable {
         case .cursorShape: return .cursorShape
         case .gesture: return .gesture
         case .latencyEcho: return .latencyEcho
+        case .updateNotice: return .updateNotice
         }
     }
 
@@ -228,6 +235,8 @@ public enum Message: Equatable {
             w.bytes(Data(text.utf8))
         case let .latencyEcho(marker):
             w.u32(marker)
+        case let .updateNotice(version, page):
+            w.bytes(Data("\(version)\n\(page)".utf8))
         case let .cursorShape(c):
             w.f32(c.width); w.f32(c.height); w.f32(c.hotX); w.f32(c.hotY); w.bytes(c.png)
         case let .gesture(g):
@@ -275,6 +284,10 @@ public enum Message: Equatable {
             msg = .clipboard(s)
         case .latencyEcho:
             msg = .latencyEcho(marker: try r.u32())
+        case .updateNotice:
+            guard let s = String(data: r.rest(), encoding: .utf8) else { throw WireError.invalidValue("utf8") }
+            let parts = s.split(separator: "\n", maxSplits: 1).map(String.init)
+            msg = .updateNotice(version: parts.first ?? "", page: parts.count > 1 ? parts[1] : "")
         case .gesture:
             let n = Int(try r.u8())
             var fields: [GestureEvent.Field] = []

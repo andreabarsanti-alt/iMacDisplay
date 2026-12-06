@@ -28,6 +28,8 @@ final class HostAppModel: ObservableObject {
     @Published private(set) var displaysLine = ""
     @Published private(set) var lastStopLine = ""
     @Published private(set) var update: UpdateCheck.Update?
+    @Published private(set) var updateLine = ""        // last check's outcome, for the menu
+    private var updateTimer: Timer?
     @Published private(set) var versionProblem = ""
 
     private(set) var session: HostSession?
@@ -52,7 +54,33 @@ final class HostAppModel: ObservableObject {
         }
         observeSystem()
         registerHotKey()
-        UpdateCheck.check { [weak self] u in self?.update = u }
+        if !CommandLine.arguments.contains(where: { $0.hasPrefix("--self-test") }) { checkForUpdates() }
+        // re-check now and then: the app can stay open for days
+        updateTimer = Timer.scheduledTimer(withTimeInterval: 6 * 3600, repeats: true) { [weak self] _ in
+            Task { @MainActor in self?.checkForUpdates() }
+        }
+    }
+
+    func installUpdate() {
+        guard let u = update else { return }
+        updateLine = "Downloading RemoteMirror \(u.version)…"
+        UpdateCheck.downloadAndInstall(u, asset: "RemoteMirror-MacBook.zip") { [weak self] err in
+            self?.updateLine = err.map { "Update failed: \($0)" } ?? "Installing in Terminal (RemoteMirror will restart)"
+        }
+    }
+
+    /// Self-test hook.
+    func pretendUpdate(_ u: UpdateCheck.Update) { update = u }
+
+    func checkForUpdates() {
+        updateLine = "Checking for updates…"
+        UpdateCheck.checkOutcome { [weak self] o in
+            guard let self else { return }
+            self.updateLine = o.label
+            if let u = o.update { self.update = u }
+            if case .upToDate = o { self.update = nil }
+            self.session?.updateNotice = self.update.map { ($0.version, $0.page.absoluteString) }
+        }
     }
 
     var icon: String {
@@ -81,12 +109,14 @@ final class HostAppModel: ObservableObject {
         cfg.allowReconnect = true          // brief drops recover; Stop / escape / unplug end the session
         cfg.synthetic = synthetic
         cfg.bindHost = bindHost
+        if bindHost == "127.0.0.1" { cfg.allowedPeer = "127.0.0.1" }   // loopback self-tests
         cfg.simulateMissingPermission = simulateMissingPermission
         cfg.displayChoice = displayChoice
         cfg.fitExternalForIMac = fitForIMac
         cfg.fpsAbove4K = Int32(fps5K)
         let s = HostSession(config: cfg)
         s.log = log
+        s.updateNotice = update.map { ($0.version, $0.page.absoluteString) }
         s.onState = { [weak self, weak s] st in Task { @MainActor in
             self?.state = st
             if (st == .idle || { if case .error = st { return true }; return false }()), let r = s?.lastStopReason {

@@ -189,7 +189,7 @@ public final class HostSession {
             if !self.config.viewOnly { self.injector.inject(e) }
         }
         server.onClientReady = { [weak self] in
-            DispatchQueue.main.async { self?.cursor?.resend(); self?.transition(.clientConnected) }
+            DispatchQueue.main.async { self?.cursor?.resend(); self?.transition(.clientConnected); self?.pushUpdateNotice() }
         }
         let bye: (ByeReason) -> Void = { [weak self] r in
             guard r == .escapeHatch else { return }
@@ -201,6 +201,16 @@ public final class HostSession {
         inputServer.onByeFromClient = bye
         server.onClientGone = { [weak self] why in self?.clientGone("video", why) }
         inputServer.onClientGone = { [weak self] why in self?.clientGone("input", why) }
+    }
+
+    /// A newer release found by the MacBook's update check; passed on to the iMac when it is connected.
+    public var updateNotice: (version: String, page: String)? {
+        didSet { DispatchQueue.main.async { self.pushUpdateNotice() } }
+    }
+
+    private func pushUpdateNotice() {
+        guard let u = updateNotice, state == .sharing else { return }
+        server.sendUpdateNotice(version: u.version, page: u.page)
     }
 
     private func clientGone(_ which: String, _ why: String) {
