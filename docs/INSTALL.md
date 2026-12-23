@@ -1,11 +1,11 @@
 # Installing RemoteMirror
 
-Two packages, built on the MacBook with `packaging/package.sh`:
+Two packages, for macOS 13 or later:
 
 | Package | Mac | Contents |
 |---|---|---|
-| `dist/RemoteMirror-MacBook.zip` | Apple silicon MacBook | menu bar app (arm64) |
-| `dist/RemoteMirror-iMac.zip` | Intel iMac | waiting app (x86_64) |
+| `RemoteMirror-MacBook.zip` | MacBook, Apple silicon or Intel | menu bar app (universal) |
+| `RemoteMirror-iMac.zip` | Intel iMac | waiting app (x86_64) |
 
 No Xcode or Swift is needed on the target Macs: each installer signs the app
 locally with a self-signed identity ("RemoteMirror Dev", own keychain), so the
@@ -18,6 +18,7 @@ From the GitHub release page (public, no login needed):
 `RemoteMirror-MacBook.zip` or `RemoteMirror-iMac.zip`, double-click to unzip, then
 in Terminal: `cd ~/Downloads/RemoteMirror-MacBook && ./install.sh` (or `RemoteMirror-iMac`).
 The installer removes the download quarantine flag from the app it installs.
+To build them yourself, run `packaging/package.sh` on the MacBook; they end up in `dist/`.
 
 ## Updates
 
@@ -28,7 +29,7 @@ When the iMac is connected, the MacBook also passes on what it found (1.4 and la
 `~/Downloads/RemoteMirror-vX/`, unzips it and runs `./install.sh --skip-network` in a Terminal window
 (keeps network, pairing key and permissions); the installer quits RemoteMirror and opens the new one.
 **Releases on GitHub…** opens the release page.
-A 1.4 MacBook still works with a 1.3 iMac, so update the MacBook first. Otherwise, if the versions
+A 1.4 MacBook still works with a 1.2 or 1.3 iMac, so update the MacBook first. Otherwise, if the versions
 don't match, the apps refuse to connect and say so.
 
 ## Order
@@ -54,8 +55,8 @@ don't match, the apps refuse to connect and say so.
 | both | `--skip-network` | leave network settings alone |
 | both | `--skip-permissions` | only check permissions, don't open Settings |
 | both | `--no-launch` | don't start the app at the end |
+| both | `--pairing-file PATH` | use this pairing file |
 | MacBook | `--push-to USER@IP` | copy the pairing key to the iMac over SSH |
-| iMac | `--pairing-file PATH` | use this pairing file |
 | iMac | `--login-item` | start the waiting app at login |
 | iMac | `--keep-pairing-file` | don't delete the pairing file after import |
 
@@ -93,8 +94,6 @@ On a development iMac there are two entries: the installed app and the test buil
 2. Copy it to the other MacBook next to its `install.sh` (or into Downloads / Desktop).
 3. Run `./install.sh` there: it imports the key and deletes the file. Nothing to do on
    the iMac. Only one MacBook on the cable at a time (both use 10.77.0.1).
-
-The MacBook app is universal (Apple silicon and Intel).
 
 ## Another iMac
 
